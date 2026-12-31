@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Jaaaan & Cutee Si Jaaan — Our Little Island</title>
+<style>
+:root{--pink:#ff75b8;--purple:#7959d9;--glass:rgba(29,24,61,.78)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#8edaf0;color:white}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{background:var(--glass);backdrop-filter:blur(12px);border:1px solid #ffffff35;border-radius:16px;box-shadow:0 8px 28px #19143b40}
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+#brand{padding:9px 12px;font-weight:800;font-size:14px;pointer-events:auto}
+#status{padding:9px 12px;font-size:12px;pointer-events:auto}
+#side{position:fixed;right:10px;top:68px;width:min(260px,72vw);padding:10px;max-height:70vh;overflow:auto}
+h3{font-size:13px;margin:2px 0 8px;color:#ffd7ed}
+button,input{font:inherit}button{border:0;border-radius:11px;padding:9px 11px;margin:3px;background:linear-gradient(135deg,#ff79b9,#986eea);color:white;font-weight:700;cursor:pointer}
+button.secondary{background:#ffffff20;border:1px solid #ffffff30}
+button:disabled{opacity:.45}input[type=text]{width:100%;padding:9px;border:1px solid #ffffff40;border-radius:10px;background:#ffffff15;color:white;outline:none;margin:3px 0}
+input::placeholder{color:#ddd}small{color:#e9dcff;font-size:11px}
+#actions{display:flex;flex-wrap:wrap;gap:2px}
+#chatlog{height:100px;overflow:auto;background:#ffffff12;border-radius:9px;padding:7px;font-size:12px;margin:6px 0}
+#chatrow{display:flex;gap:4px}#chatrow input{min-width:0}
+#bottom{position:fixed;left:10px;bottom:10px;display:flex;align-items:end;gap:12px}
+#stick{width:116px;height:116px;border-radius:50%;background:#221b4b55;border:2px solid #ffffff80;position:relative;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;border-radius:50%;left:32px;top:32px;background:#ffffff9c;border:2px solid white;pointer-events:none}
+#hint{padding:8px 10px;font-size:11px;max-width:175px}
+#music{margin-top:8px}
+#toast{position:fixed;bottom:140px;left:50%;transform:translateX(-50%);padding:9px 14px;opacity:0;transition:opacity .2s;pointer-events:none}
+#overlay{position:fixed;inset:0;background:#211b45c9;display:flex;align-items:center;justify-content:center;padding:20px}
+#welcome{width:min(390px,100%);padding:20px;text-align:center}
+#roomcode{font-size:20px;font-weight:900;letter-spacing:2px;color:#ffe0f1}
+.hidden{display:none!important}
+@media(max-width:600px){#side{top:64px;width:210px;max-height:57vh}#brand{font-size:12px}#status{font-size:10px}#hint{display:none}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="top"><div id="brand" class="panel">🌴 Jaaaan & Cutee Si Jaaan</div><div id="status" class="panel">Not connected · Private room</div></div>
+<div id="side" class="panel">
+  <h3>💗 Island actions</h3>
+  <div id="actions">
+    <button id="hug">🤗 Hug</button><button id="dance">💃 Dance</button>
+    <button id="sit" class="secondary">🪑 Sit / stand</button><button id="sparkle" class="secondary">✨ Hearts</button>
+  </div>
+  <h3 style="margin-top:12px">👫 Private multiplayer</h3>
+  <div><button id="host">Create room</button><button id="join" class="secondary">Join room</button></div>
+  <div id="roomcode" class="hidden"></div>
+  <input id="peerid" type="text" placeholder="Paste friend's room code">
+  <small>Share your code only with the person you want to invite.</small>
+  <h3 style="margin-top:12px">💬 Chat</h3>
+  <div id="chatlog"></div>
+  <div id="chatrow"><input id="message" type="text" placeholder="Write a message…"><button id="send">Send</button></div>
+  <h3 style="margin-top:12px">🎵 Shared music</h3>
+  <input id="song" type="file" accept="audio/*">
+  <div><button id="playSong">▶ Play for both</button><button id="stopSong" class="secondary">Stop</button></div>
+  <small id="songlabel">Choose an audio file from your phone. Both people must tap once to allow audio.</small>
+  <audio id="audio" controls style="width:100%;height:34px;margin-top:5px"></audio>
+  <h3 style="margin-top:12px">🎙️ Voice chat</h3>
+  <button id="voice">Start voice</button><button id="mute" class="secondary" disabled>Mute</button>
+  <audio id="remoteAudio" autoplay playsinline></audio>
+</div>
+<div id="bottom"><div id="stick"><div id="nub"></div></div><div id="hint" class="panel">Move with the joystick or WASD / arrow keys. Explore the island together!</div></div>
+<div id="toast" class="panel"></div>
+<div id="overlay"><div id="welcome" class="panel">
+  <div style="font-size:42px">🌴💗🌴</div><h2 style="margin:4px 0">Our Little Island</h2>
+  <p style="font-size:13px;color:#eee">A tiny 3D place for Jaaaan & Cutee Si Jaaan.</p>
+  <p style="font-size:12px;color:#e9dcff">Use landscape mode for a wider view. This first build includes local movement, actions, chat, private peer connection and shared music.</p>
+  <button id="start">Enter island ✨</button>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(() => {
+const $=id=>document.getElementById(id);
+let scene,camera,renderer,clock,players=[],local,remote,peer,conn,call,localStream,remoteStream;
+let move={x:0,z:0},keys={},action='idle',actionUntil=0,isSitting=false,hearts=[];
+const toast=(s)=>{const t=$('toast');t.textContent=s;t.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.opacity=0,2200)};
+function mat(c){return new THREE.MeshStandardMaterial({color:c,roughness:.82})}
+function box(parent,w,h,d,c,x,y,z){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);parent.add(m);return m}
+function sphere(parent,r,c,x,y,z){let m=new THREE.Mesh(new THREE.SphereGeometry(r,18,14),mat(c));m.position.set(x,y,z);parent.add(m);return m}
+function makeCharacter(name,shirt,skin,hair,x,z){
+ const g=new THREE.Group();scene.add(g);g.position.set(x,0,z);
+ const body=new THREE.Group();g.add(body);
+ sphere(body,.43,shirt,0,1.05,0); // body
+ sphere(body,.36,skin,0,1.72,0); // head
+ sphere(body,.37,hair,0,1.91,-.07); // hair cap
+ // face overlay
+ sphere(body,.33,skin,0,1.69,.12);
+ sphere(body,.045,0x33253b,-.12,1.73,.405);sphere(body,.045,0x33253b,.12,1.73,.405);
+ sphere(body,.035,0xff8eaa,0,1.59,.43);
+ // arms
+ const armL=box(body,.18,.62,.2,skin,-.51,1.05,0),armR=box(body,.18,.62,.2,skin,.51,1.05,0);
+ armL.rotation.z=-.18;armR.rotation.z=.18;
+ // legs
+ const legL=box(body,.22,.62,.25,0x5a477e,-.2,.38,0),legR=box(body,.22,.62,.25,0x5a477e,.2,.38,0);
+ // feet
+ sphere(body,.16,0xffffff,-.2,.08,.08);sphere(body,.16,0xffffff,.2,.08,.08);
+ g.userData={name,body,armL,armR,legL,legR,baseY:0,phase:Math.random()*5};
+ const label=makeLabel(name);label.position.set(0,2.55,0);g.add(label);
+ return g;
+}
+function makeLabel(txt){
+ const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');
+ x.fillStyle='#fff';x.font='bold 48px system-ui';x.textAlign='center';x.shadowColor='#4d276b';x.shadowBlur=8;x.fillText(txt,256,76);
+ const tex=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));s.scale.set(2.7,.68,1);return s;
+}
+function tree(x,z,s=1){let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12*s,.18*s,1.25*s,8),mat(0x98613f));trunk.position.y=.62*s;g.add(trunk);let crown=sphere(g,.85*s,0x29a96b,0,1.55*s,0);crown.scale.set(1,.75,1);sphere(g,.58*s,0x49c987,.38*s,1.9*s,.05);return g}
+function flower(x,z,c){let g=new THREE.Group();g.position.set(x,.12,z);scene.add(g);for(let i=0;i<5;i++){let a=i*Math.PI*2/5; sphere(g,.11,c,Math.cos(a)*.14,.08,Math.sin(a)*.14)}sphere(g,.09,0xffd75e,0,.1,0)}
+function init(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x8bdcf2);scene.fog=new THREE.Fog(0x8bdcf2,25,65);
+ camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);camera.position.set(0,8,12);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;$('game').appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x668b9d,2));
+ const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-5,12,7);scene.add(sun);
+ // ocean and island
+ let ocean=new THREE.Mesh(new THREE.CircleGeometry(38,64),mat(0x35b9d5));ocean.rotation.x=-Math.PI/2;ocean.position.y=-.5;scene.add(ocean);
+ let island=new THREE.Mesh(new THREE.CylinderGeometry(11.8,12.5,1.15,64),mat(0xf4d79b));island.position.y=-.12;scene.add(island);
+ let grass=new THREE.Mesh(new THREE.CircleGeometry(11.65,64),mat(0x73ce86));grass.rotation.x=-Math.PI/2;grass.position.y=.48;scene.add(grass);
+ for(let i=0;i<14;i++){let a=i*Math.PI*2/14;tree(Math.cos(a)*8.8,Math.sin(a)*8.8,.75+Math.random()*.35)}
+ for(let i=0;i<32;i++){let a=Math.random()*Math.PI*2,r=2+Math.random()*7;flower(Math.cos(a)*r,Math.sin(a)*r,[0xff75b8,0xffdf6e,0xffffff,0xb58bff][i%4])}
+ // path
+ let path=new THREE.Mesh(new THREE.RingGeometry(2.6,3.1,48),mat(0xeac58d));path.rotation.x=-Math.PI/2;path.position.y=.5;scene.add(path);
+ // house
+ box(scene,2.4,1.8,2,0xffb5d6,4,.95,-3);let roof=new THREE.Mesh(new THREE.ConeGeometry(1.9,1.25,4),mat(0x925ac4));roof.position.set(4,2.45,-3);roof.rotation.y=Math.PI/4;scene.add(roof);
+ box(scene,.55,1,.08,0x6c3d6d,4,.75,-1.97);
+ // swing frame + seat
+ box(scene,.12,2.7,.12,0x9b603d,-3,1.8,-2);box(scene,.12,2.7,.12,0x9b603d,-1.2,1.8,-2);box(scene,2, .14,.14,0x9b603d,-2.1,3.1,-2);
+ let seat=box(scene,1.05,.13,.45,0x9a603e,-2.1,1.25,-2);
+ for(let x of [-2.48,-1.72]){let rope=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,1.8,6),mat(0x6e4b40));rope.position.set(x,2.15,-2);scene.add(rope)}
+ // bridge
+ for(let i=0;i<7;i++)box(scene,1.5,.13,.55,0xb77b4c,0,.5, -10-i*.55);
+ // gazebo
+ let gz=new THREE.Group();gz.position.set(-5,0,3);scene.add(gz);for(let a=0;a<6;a++){let t=a*Math.PI/3;box(gz,.12,2.2,.12,0x9b603d,Math.cos(t)*1.2,1.1,Math.sin(t)*1.2)}let cap=new THREE.Mesh(new THREE.ConeGeometry(1.7,.8,6),mat(0xffa4cb));cap.position.y=2.55;gz.add(cap);
+ // stars
+ for(let i=0;i<60;i++){let s=sphere(scene,.035,0xffffff,(Math.random()-.5)*38,4+Math.random()*10,(Math.random()-.5)*38)}
+ local=makeCharacter('Jaaaan',0x5d8cff,0xffc79e,0x4a2d26,-1,1);
+ remote=makeCharacter('Cutee Si Jaaan',0xff79b9,0xffc79e,0x59332d,1,1);remote.visible=false;
+ clock=new THREE.Clock();animate();
+}
+function animate(){
+ requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04),t=clock.elapsedTime;
+ if(local){
+  let dx=move.x+(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
+  let dz=move.z+(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
+  let len=Math.hypot(dx,dz);if(len>1){dx/=len;dz/=len}
+  if(action==='dance'&&Date.now()<actionUntil){local.rotation.y+=dt*2.8;local.userData.body.position.y=.12+Math.sin(t*9)*.13;local.userData.armL.rotation.z=-1.3+Math.sin(t*9)*.25;local.userData.armR.rotation.z=1.3-Math.sin(t*9)*.25}
+  else if(action==='hug'&&Date.now()<actionUntil){local.userData.body.rotation.y=Math.sin(t*5)*.12;local.userData.armL.rotation.z=-1.2;local.userData.armR.rotation.z=1.2}
+  else if(isSitting){local.userData.body.position.y=-.35;local.userData.legL.rotation.x=1.1;local.userData.legR.rotation.x=1.1}
+  else {action='idle';local.position.x+=dx*dt*4;local.position.z+=dz*dt*4;local.position.x=THREE.MathUtils.clamp(local.position.x,-10.5,10.5);local.position.z=THREE.MathUtils.clamp(local.position.z,-10.5,10.5);local.rotation.y=Math.atan2(dx,dz)||local.rotation.y;local.userData.body.position.y=len>.1?Math.abs(Math.sin(t*9))*.08:Math.sin(t*2)*.025;local.userData.armL.rotation.z=-.18;local.userData.armR.rotation.z=.18;local.userData.legL.rotation.x=len>.1?Math.sin(t*9)*.5:0;local.userData.legR.rotation.x=len>.1?-Math.sin(t*9)*.5:0}
+  // keep camera following player
+  camera.position.lerp(new THREE.Vector3(local.position.x,7.5,local.position.z+10),.04);camera.lookAt(local.position.x,.8,local.position.z);
+  if(conn&&conn.open&&Math.floor(t*8)!==animate.lastSent){animate.lastSent=Math.floor(t*8);conn.send({type:'pos',x:local.position.x,z:local.position.z,rot:local.rotation.y,action,isSitting})}
+ }
+ if(remote&&remote.visible){
+  remote.userData.phase+=dt;
+  if(action==='dance'&&Date.now()<actionUntil){remote.rotation.y+=dt*2.5;remote.userData.body.position.y=.12+Math.sin(t*9)*.12;remote.userData.armL.rotation.z=-1.25;remote.userData.armR.rotation.z=1.25}
+  else if(action==='hug'&&Date.now()<actionUntil){remote.userData.armL.rotation.z=-1.1;remote.userData.armR.rotation.z=1.1}
+  else {remote.userData.body.position.y=Math.sin(remote.userData.phase*2)*.025;remote.userData.armL.rotation.z=-.18;remote.userData.armR.rotation.z=.18}
+ }
+ hearts=hearts.filter(h=>{h.position.y+=dt*1.1;h.material.opacity-=dt*.55;if(h.material.opacity<=0){scene.remove(h);return false}return true});
+ renderer.render(scene,camera);
+}
+function addHearts(){for(let i=0;i<12;i++){let h=new THREE.Sprite(new THREE.SpriteMaterial({map:heartTexture(),transparent:true,opacity:1}));h.position.set(local.position.x+(Math.random()-.5)*2,2+Math.random(),local.position.z+(Math.random()-.5)*2);h.scale.set(.4,.4,1);scene.add(h);hearts.push(h)}}
+let htex;function heartTexture(){if(htex)return htex;let c=document.createElement('canvas');c.width=c.height=64;let x=c.getContext('2d');x.font='54px serif';x.fillText('💗',3,52);htex=new THREE.CanvasTexture(c);return htex}
+function syncAction(a){action=a;actionUntil=Date.now()+5000;if(conn&&conn.open)conn.send({type:'action',action:a});}
+function log(who,msg){let d=document.createElement('div');d.textContent=who+': '+msg;$('chatlog').appendChild(d);$('chatlog').scrollTop=$('chatlog').scrollHeight}
+function setupPeer(p){peer=p;p.on('connection',c=>{if(conn){c.close();return}conn=c;wireConn(c)});p.on('call',async c=>{call=c;try{if(!localStream)localStream=await navigator.mediaDevices.getUserMedia({audio:true});c.answer(localStream);c.on('stream',s=>{$('remoteAudio').srcObject=s;toast('Voice connected 🎙️')})}catch(e){toast('Allow microphone to use voice chat')}});p.on('error',e=>toast('Connection issue: '+e.type));}
+function wireConn(c){conn=c;c.on('open',()=>{$('status').textContent='Connected together 💗';remote.visible=true;toast('You are together on the island!')});c.on('data',d=>{if(d.type==='pos'){remote.position.set(d.x,0,d.z);remote.rotation.y=d.rot;remote.visible=true}else if(d.type==='action'){action=d.action;actionUntil=Date.now()+5000;if(d.action==='hug'||d.action==='dance')toast(d.action==='hug'?'A hug! 💗':'Dance time! 💃')}else if(d.type==='chat')log('Cutee Si Jaaan',d.text);else if(d.type==='music-start'){if(receivedMusic){$('audio').src=URL.createObjectURL(receivedMusic);$('audio').play().catch(()=>toast('Tap Play for both to allow audio'))}}else if(d.type==='music-stop')$('audio').pause();else if(d.type==='file-start'){incoming=[];expected=d.size;incomingName=d.name;toast('Receiving song…')}else if(d.type==='file-chunk'){incoming.push(d.data instanceof Uint8Array ? d.data : new Uint8Array(d.data))}else if(d.type==='file-end'){receivedMusic=new Blob(incoming,{type:'audio/mpeg'});$('songlabel').textContent='Shared song received: '+incomingName;toast('Song received 🎵')}});c.on('close',()=>{$('status').textContent='Friend disconnected';remote.visible=false;conn=null})}
+let incoming=[],expected=0,incomingName='',receivedMusic=null;
+$('host').onclick=()=>{if(!window.Peer){toast('Network library did not load. Check internet.');return}let p=new Peer();setupPeer(p);p.on('open',id=>{$('roomcode').classList.remove('hidden');$('roomcode').textContent=id;$('peerid').value=id;toast('Room ready — share this code')})};
+$('join').onclick=()=>{let id=$('peerid').value.trim();if(!id){toast('Enter your friend’s room code');return}if(!window.Peer){toast('Network library did not load. Check internet.');return}let p=new Peer();setupPeer(p);p.on('open',()=>{conn=p.connect(id,{reliable:true});wireConn(conn)})};
+$('send').onclick=()=>{let m=$('message').value.trim();if(!m)return;log('Jaaaan',m);if(conn&&conn.open)conn.send({type:'chat',text:m});$('message').value=''};
+$('message').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
+$('hug').onclick=()=>{syncAction('hug');addHearts();toast('Big hug! 🤗')};
+$('dance').onclick=()=>{syncAction('dance');toast('Let’s dance! 💃')};
+$('sit').onclick=()=>{isSitting=!isSitting;if(conn&&conn.open)conn.send({type:'sit',value:isSitting});toast(isSitting?'Taking a little seat 🪑':'Standing up')};
+$('sparkle').onclick=()=>{addHearts();if(conn&&conn.open)conn.send({type:'hearts'})};
+$('voice').onclick=async()=>{try{if(!conn||!conn.open){toast('Connect to your friend first');return}localStream=await navigator.mediaDevices.getUserMedia({audio:true});call=peer.call(conn.peer,localStream);call.on('stream',s=>$('remoteAudio').srcObject=s);$('voice').textContent='Voice on';$('mute').disabled=false;toast('Voice chat started 🎙️')}catch(e){toast('Microphone permission needed')}}; 
+$('mute').onclick=()=>{if(localStream){let tr=localStream.getAudioTracks()[0];tr.enabled=!tr.enabled;$('mute').textContent=tr.enabled?'Mute':'Unmute'}};
+$('song').onchange=async e=>{let f=e.target.files[0];if(!f)return;receivedMusic=f;$('audio').src=URL.createObjectURL(f);$('songlabel').textContent='Selected: '+f.name;if(conn&&conn.open){conn.send({type:'file-start',name:f.name,size:f.size});let buf=await f.arrayBuffer();const chunk=16000;for(let i=0;i<buf.byteLength;i+=chunk){let part=buf.slice(i,i+chunk);conn.send({type:'file-chunk',data:new Uint8Array(part)})}conn.send({type:'file-end'});toast('Sending song to your friend…')}};
+$('playSong').onclick=()=>{if(!$('audio').src){toast('Choose a song first');return}$('audio').play().catch(()=>toast('Tap play again to allow audio'));if(conn&&conn.open)conn.send({type:'music-start'})};
+$('stopSong').onclick=()=>{$('audio').pause();if(conn&&conn.open)conn.send({type:'music-stop'})};
+$('start').onclick=()=>{$('overlay').classList.add('hidden');if(!scene)init();toast('Welcome to your island! 🌴')};
+const stick=$('stick'),nub=$('nub');let pointer=null;
+stick.addEventListener('pointerdown',e=>{pointer=e.pointerId;stick.setPointerCapture(pointer);updateStick(e)});
+stick.addEventListener('pointermove',e=>{if(pointer===e.pointerId)updateStick(e)});
+function updateStick(e){let r=stick.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2),m=40,l=Math.hypot(x,y);if(l>m){x=x/l*m;y=y/l*m}nub.style.transform=`translate(${x}px,${y}px)`;move.x=x/m;move.z=y/m}
+function resetStick(){pointer=null;move={x:0,z:0};nub.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+addEventListener('keydown',e=>keys[e.key]=true);addEventListener('keyup',e=>keys[e.key]=false);
+addEventListener('resize',()=>{if(renderer){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}});
+})();
+</script>
+</body></html>
